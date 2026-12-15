@@ -140,7 +140,7 @@ def build_welcome_view(member: discord.Member, data: WelcomeData) -> discord.ui.
         )
     )
     container.add_item(discord.ui.Separator())
-    container.add_item(discord.ui.TextDisplay(f"-# [{DISCORD_LINK}](https://{DISCORD_LINK})"))
+    container.add_item(discord.ui.TextDisplay(f"-# https://{DISCORD_LINK}"))
     view.add_item(container)
     return view
 

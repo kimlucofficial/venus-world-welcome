@@ -56,6 +56,8 @@ def env_int(name: str, default: int | None = None) -> int | None:
 TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
 WELCOME_CHANNEL_ID = env_int("WELCOME_CHANNEL_ID")
 TEST_GUILD_ID = env_int("TEST_GUILD_ID")
+# Role tự cấp khi có người vào server. Đặt AUTO_ROLE_ID=0 để tắt.
+AUTO_ROLE_ID = env_int("AUTO_ROLE_ID", 1578047186204360736)
 TIMEZONE_NAME = os.getenv("TIMEZONE", "Asia/Ho_Chi_Minh").strip()
 DEFAULT_NATIONALITY = os.getenv("DEFAULT_NATIONALITY", "VIETNAM").strip() or "VIETNAM"
 SERVER_STATUS = os.getenv("SERVER_STATUS", "NEWBIE").strip() or "NEWBIE"
@@ -212,8 +214,31 @@ async def on_ready() -> None:
     log.info("Bot online: %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
 
 
+async def give_auto_role(member: discord.Member) -> None:
+    if not AUTO_ROLE_ID or member.bot:
+        return
+
+    role = member.guild.get_role(AUTO_ROLE_ID)
+    if role is None:
+        log.error("Không tìm thấy role AUTO_ROLE_ID=%s trong server", AUTO_ROLE_ID)
+        return
+
+    try:
+        await member.add_roles(role, reason="Tự cấp role khi vào server")
+        log.info("Đã cấp role %s cho %s", role.name, member)
+    except discord.Forbidden:
+        log.error(
+            "Không cấp được role %s: bot cần quyền Manage Roles và role của bot phải nằm cao hơn",
+            role.name,
+        )
+    except discord.HTTPException:
+        log.exception("Discord API lỗi khi cấp role cho %s", member)
+
+
 @bot.event
 async def on_member_join(member: discord.Member) -> None:
+    await give_auto_role(member)
+
     channel = await get_welcome_channel(member.guild)
     if channel is None:
         return

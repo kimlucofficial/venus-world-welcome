@@ -30,6 +30,18 @@ DISCORD_LINK = "discord.gg/onyxcommunity"
 FLIGHT_PREFIX = "ONYX"
 ACCENT_COLOUR = discord.Colour.from_rgb(227, 11, 23)
 
+# Custom emoji. Bot phải ở trong server chứa emoji; nếu không sẽ dùng emoji thường bên phải.
+EMOJI_WELCOME_ABOARD = "<a:35425reddiamond:1582295841002233956>"
+EMOJI_WELCOME = "<a:037:1582299324266582087>"
+EMOJI_FLIGHT = "<a:13969niebieskipiorun:1582298868769357894>"
+EMOJI_PASSENGER = "<a:293484crown:1582295793325572160>"
+EMOJI_FALLBACKS = {
+    EMOJI_WELCOME_ABOARD: "💎",
+    EMOJI_WELCOME: "✨",
+    EMOJI_FLIGHT: "⚡",
+    EMOJI_PASSENGER: "👑",
+}
+
 
 def env_int(name: str, default: int | None = None) -> int | None:
     raw = os.getenv(name)
@@ -94,6 +106,12 @@ def build_welcome_data(member: discord.Member) -> WelcomeData:
     )
 
 
+def usable_emoji(raw: str) -> str:
+    """Dùng custom emoji nếu bot thật sự thấy nó, nếu không thì dùng emoji thường."""
+    custom = bot.get_emoji(discord.PartialEmoji.from_str(raw).id)
+    return raw if custom is not None and custom.available else EMOJI_FALLBACKS[raw]
+
+
 def build_welcome_view(member: discord.Member, data: WelcomeData) -> discord.ui.LayoutView:
     """Banner Onyx ở trên, toàn bộ thông tin là chữ ngay bên dưới."""
     display_name = discord.utils.escape_markdown(member.display_name)
@@ -112,8 +130,8 @@ def build_welcome_view(member: discord.Member, data: WelcomeData) -> discord.ui.
     container.add_item(
         discord.ui.Section(
             discord.ui.TextDisplay(
-                "## WELCOME ABOARD\n"
-                f"**Chào mừng {member.mention} đã đến với Onyx Community!**"
+                f"## {usable_emoji(EMOJI_WELCOME_ABOARD)} WELCOME ABOARD\n"
+                f"{usable_emoji(EMOJI_WELCOME)} **Chào mừng {member.mention} đã đến với Onyx Community!**"
             ),
             accessory=discord.ui.Thumbnail(media=member.display_avatar.url),
         )
@@ -121,7 +139,7 @@ def build_welcome_view(member: discord.Member, data: WelcomeData) -> discord.ui.
     container.add_item(discord.ui.Separator())
     container.add_item(
         discord.ui.TextDisplay(
-            f"**Hành khách:** {display_name}\n"
+            f"{usable_emoji(EMOJI_PASSENGER)} **Hành khách:** {display_name}\n"
             f"**Username:** {username}\n"
             f"**User ID:** `{member.id}`\n"
             f"**Quốc tịch:** {DEFAULT_NATIONALITY}\n"
@@ -131,7 +149,7 @@ def build_welcome_view(member: discord.Member, data: WelcomeData) -> discord.ui.
     container.add_item(discord.ui.Separator())
     container.add_item(
         discord.ui.TextDisplay(
-            f"**Chuyến bay:** `{data.flight_code}`\n"
+            f"{usable_emoji(EMOJI_FLIGHT)} **Chuyến bay:** `{data.flight_code}`\n"
             f"**Từ:** DISCORD\n"
             f"**Đến:** {SERVER_NAME}\n"
             f"**Trạng thái:** {SERVER_STATUS}\n"

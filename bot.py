@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import asyncio
+from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
 import logging
@@ -13,23 +13,22 @@ from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
 
-from card_generator import WelcomeCardData, make_welcome_card
-
 BASE_DIR = Path(__file__).resolve().parent
+BANNER_PATH = BASE_DIR / "assets" / "onyx_banner.gif"
 load_dotenv(BASE_DIR / ".env")
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
-log = logging.getLogger("venus-welcome")
+log = logging.getLogger("onyx-welcome")
 
 
-# Custom emoji do bạn cung cấp.
-EMOJI_WELCOME_ABOARD = "<:96359bubbleheart:1532387513031721101>"
-EMOJI_WELCOME = "<a:SaF_Bluerollingstar:1532586674952081519>"
-EMOJI_FLIGHT = "<a:fwb_cloudfly:1532586588658204724>"
-EMOJI_PASSENGER = "<:14776kuromibow:1532387089281450135>"
+# Thông tin thành phố.
+SERVER_NAME = "ONYX COMMUNITY"
+DISCORD_LINK = "discord.gg/onyxcommunity"
+FLIGHT_PREFIX = "ONYX"
+ACCENT_COLOUR = discord.Colour.from_rgb(227, 11, 23)
 
 
 def env_int(name: str, default: int | None = None) -> int | None:
@@ -47,6 +46,9 @@ WELCOME_CHANNEL_ID = env_int("WELCOME_CHANNEL_ID")
 TEST_GUILD_ID = env_int("TEST_GUILD_ID")
 TIMEZONE_NAME = os.getenv("TIMEZONE", "Asia/Ho_Chi_Minh").strip()
 DEFAULT_NATIONALITY = os.getenv("DEFAULT_NATIONALITY", "VIETNAM").strip() or "VIETNAM"
+SERVER_STATUS = os.getenv("SERVER_STATUS", "NEWBIE").strip() or "NEWBIE"
+# Để trống: bot tự đính kèm assets/onyx_banner.gif. Có link: dùng ảnh từ link đó.
+BANNER_URL = os.getenv("BANNER_URL", "").strip()
 
 if not TOKEN:
     raise RuntimeError("Thiếu DISCORD_TOKEN trong file .env hoặc Railway Variables")
@@ -60,82 +62,98 @@ except ZoneInfoNotFoundError as exc:
         f"TIMEZONE='{TIMEZONE_NAME}' không hợp lệ. Thử dùng Asia/Ho_Chi_Minh."
     ) from exc
 
+BANNER_BYTES: bytes | None = None
+if not BANNER_URL:
+    if not BANNER_PATH.is_file():
+        raise RuntimeError(f"Không tìm thấy banner: {BANNER_PATH}")
+    BANNER_BYTES = BANNER_PATH.read_bytes()
+
 intents = discord.Intents.default()
 intents.members = True
 
 bot = commands.Bot(command_prefix=commands.when_mentioned, intents=intents)
 
 
-def build_card_data(member: discord.Member) -> WelcomeCardData:
+@dataclass(slots=True)
+class WelcomeData:
+    member_number: int
+    date_text: str
+    time_text: str
+
+    @property
+    def flight_code(self) -> str:
+        return f"{FLIGHT_PREFIX}-{self.member_number:04d}"
+
+
+def build_welcome_data(member: discord.Member) -> WelcomeData:
     now = datetime.now(SERVER_TIMEZONE)
-    member_count = member.guild.member_count or len(member.guild.members)
-    return WelcomeCardData(
-        display_name=member.display_name,
-        username=member.name,
-        user_id=member.id,
-        member_number=member_count,
+    return WelcomeData(
+        member_number=member.guild.member_count or len(member.guild.members),
         date_text=now.strftime("%d/%m/%Y"),
         time_text=now.strftime("%H:%M"),
-        nationality=DEFAULT_NATIONALITY,
     )
 
 
-async def render_member_card(
-    member: discord.Member,
-    data: WelcomeCardData | None = None,
-) -> BytesIO:
-    avatar_bytes: bytes | None = None
-    try:
-        avatar_bytes = await member.display_avatar.with_size(256).read()
-    except discord.HTTPException:
-        log.warning("Không tải được avatar của %s", member)
-
-    card_data = data or build_card_data(member)
-    png_bytes = await asyncio.to_thread(
-        make_welcome_card,
-        card_data,
-        avatar_bytes=avatar_bytes,
-    )
-    return BytesIO(png_bytes)
-
-
-def build_welcome_view(
-    member: discord.Member,
-    data: WelcomeCardData,
-    image_filename: str,
-) -> discord.ui.LayoutView:
-    """
-    Tạo welcome card cỡ lớn bằng Discord Components V2.
-
-    MediaGallery làm ảnh hiển thị rộng như mẫu tham khảo. Phần nội dung nằm
-    ngay bên dưới ảnh trong cùng một container, thay vì embed nhỏ có thumbnail.
-    """
-    member_count = member.guild.member_count or len(member.guild.members)
+def build_welcome_view(member: discord.Member, data: WelcomeData) -> discord.ui.LayoutView:
+    """Banner Onyx ở trên, toàn bộ thông tin là chữ ngay bên dưới."""
+    display_name = discord.utils.escape_markdown(member.display_name)
+    username = discord.utils.escape_markdown(member.name)
 
     view = discord.ui.LayoutView(timeout=None)
-    container = discord.ui.Container(
-        accent_colour=discord.Colour.from_rgb(225, 126, 214),
-    )
+    container = discord.ui.Container(accent_colour=ACCENT_COLOUR)
 
     gallery = discord.ui.MediaGallery()
     gallery.add_item(
-        media=f"attachment://{image_filename}",
-        description=f"Boarding pass của {member.display_name}",
+        media=BANNER_URL or f"attachment://{BANNER_PATH.name}",
+        description="Onyx Community",
     )
     container.add_item(gallery)
-    container.add_item(discord.ui.Separator())
 
-    welcome_text = (
-        f"## {EMOJI_WELCOME_ABOARD} WELCOME ABOARD\n"
-        f"{EMOJI_WELCOME} **Chào mừng {member.mention} đã đến với "
-        f"{member.guild.name}!**\n\n"
-        f"{EMOJI_FLIGHT} **Chuyến bay:** `{data.resolved_flight_code()}`\n"
-        f"{EMOJI_PASSENGER} **Hành khách:** `#{member_count}`\n\n"
-        f"-# VENUS WORLD • {data.date_text} • {data.time_text}"
+    container.add_item(
+        discord.ui.Section(
+            discord.ui.TextDisplay(
+                "## WELCOME ABOARD\n"
+                f"**Chào mừng {member.mention} đã đến với Onyx Community!**"
+            ),
+            accessory=discord.ui.Thumbnail(media=member.display_avatar.url),
+        )
     )
-    container.add_item(discord.ui.TextDisplay(welcome_text))
+    container.add_item(discord.ui.Separator())
+    container.add_item(
+        discord.ui.TextDisplay(
+            f"**Hành khách:** {display_name}\n"
+            f"**Username:** {username}\n"
+            f"**User ID:** `{member.id}`\n"
+            f"**Quốc tịch:** {DEFAULT_NATIONALITY}\n"
+            f"**Thành viên thứ:** `#{data.member_number}`"
+        )
+    )
+    container.add_item(discord.ui.Separator())
+    container.add_item(
+        discord.ui.TextDisplay(
+            f"**Chuyến bay:** `{data.flight_code}`\n"
+            f"**Từ:** DISCORD\n"
+            f"**Đến:** {SERVER_NAME}\n"
+            f"**Trạng thái:** {SERVER_STATUS}\n"
+            f"**Ngày:** {data.date_text}\n"
+            f"**Giờ lên máy bay:** {data.time_text}"
+        )
+    )
+    container.add_item(discord.ui.Separator())
+    container.add_item(discord.ui.TextDisplay(f"-# [{DISCORD_LINK}](https://{DISCORD_LINK})"))
     view.add_item(container)
     return view
+
+
+def build_message(member: discord.Member) -> dict:
+    """Nội dung gửi đi, dùng chung cho welcome thật và /testwelcome."""
+    message = {
+        "view": build_welcome_view(member, build_welcome_data(member)),
+        "allowed_mentions": discord.AllowedMentions(users=True, roles=False, everyone=False),
+    }
+    if BANNER_BYTES is not None:
+        message["file"] = discord.File(BytesIO(BANNER_BYTES), filename=BANNER_PATH.name)
+    return message
 
 
 async def get_welcome_channel(guild: discord.Guild) -> discord.abc.Messageable | None:
@@ -154,26 +172,12 @@ async def get_welcome_channel(guild: discord.Guild) -> discord.abc.Messageable |
 
 
 async def send_welcome(member: discord.Member, channel: discord.abc.Messageable) -> None:
-    data = build_card_data(member)
-    image_buffer = await render_member_card(member, data)
-    filename = f"welcome-{member.id}.png"
-    file = discord.File(image_buffer, filename=filename)
-    view = build_welcome_view(member, data, filename)
-
-    await channel.send(
-        file=file,
-        view=view,
-        allowed_mentions=discord.AllowedMentions(
-            users=True,
-            roles=False,
-            everyone=False,
-        ),
-    )
+    await channel.send(**build_message(member))
 
 
 @bot.event
 async def on_ready() -> None:
-    if not getattr(bot, "_venus_synced", False):
+    if not getattr(bot, "_onyx_synced", False):
         try:
             if TEST_GUILD_ID:
                 guild_object = discord.Object(id=TEST_GUILD_ID)
@@ -183,7 +187,7 @@ async def on_ready() -> None:
             else:
                 await bot.tree.sync()
                 log.info("Đã sync slash command global")
-            bot._venus_synced = True
+            bot._onyx_synced = True
         except discord.HTTPException:
             log.exception("Không sync được slash command")
 
@@ -198,16 +202,16 @@ async def on_member_join(member: discord.Member) -> None:
 
     try:
         await send_welcome(member, channel)
-        log.info("Đã gửi welcome card cho %s", member)
+        log.info("Đã gửi welcome cho %s", member)
     except discord.Forbidden:
         log.exception("Bot thiếu quyền gửi tin nhắn hoặc đính kèm file")
     except discord.HTTPException:
-        log.exception("Discord API lỗi khi gửi welcome card")
+        log.exception("Discord API lỗi khi gửi welcome")
     except Exception:
-        log.exception("Lỗi không xác định khi tạo welcome card")
+        log.exception("Lỗi không xác định khi tạo welcome")
 
 
-@bot.tree.command(name="testwelcome", description="Tạo thử boarding pass welcome của bạn")
+@bot.tree.command(name="testwelcome", description="Xem thử tin nhắn welcome của bạn")
 @app_commands.guild_only()
 async def test_welcome(interaction: discord.Interaction) -> None:
     if not isinstance(interaction.user, discord.Member):
@@ -223,25 +227,11 @@ async def test_welcome(interaction: discord.Interaction) -> None:
 
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
-        data = build_card_data(interaction.user)
-        image_buffer = await render_member_card(interaction.user, data)
-        filename = f"welcome-test-{interaction.user.id}.png"
-        file = discord.File(image_buffer, filename=filename)
-        view = build_welcome_view(interaction.user, data, filename)
-        await interaction.followup.send(
-            file=file,
-            view=view,
-            ephemeral=True,
-            allowed_mentions=discord.AllowedMentions(
-                users=True,
-                roles=False,
-                everyone=False,
-            ),
-        )
+        await interaction.followup.send(ephemeral=True, **build_message(interaction.user))
     except Exception:
         log.exception("Lỗi khi chạy /testwelcome")
         await interaction.followup.send(
-            "❌ Không tạo được welcome card. Hãy xem Deploy Logs trên Railway.",
+            "Không tạo được welcome. Hãy xem Deploy Logs trên Railway.",
             ephemeral=True,
         )
 

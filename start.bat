@@ -13,6 +13,6 @@ if not exist .env (
     exit /b 1
 )
 
-echo Dang khoi dong Venus Welcome Bot...
+echo Dang khoi dong Onyx Welcome Bot...
 .venv\Scripts\python.exe bot.py
 pause

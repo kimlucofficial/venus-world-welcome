@@ -1,80 +1,44 @@
-# Venus World Welcome Bot 🎀
+# Onyx Community Welcome Bot
 
-Bot tự động tạo boarding pass Venus World và gửi welcome card cỡ lớn khi thành viên mới vào Discord.
-
-## Chức năng
-
-- Tự chạy khi có thành viên mới (`on_member_join`).
-- Điền avatar, display name, username, user ID, số thành viên, ngày và giờ.
-- Chữ được căn đúng giữa phần lòng của từng ô trên template.
-- Welcome card dùng **Discord Components V2**: ảnh rộng ở trên, nội dung nằm bên dưới trong cùng một khung.
-- Có slash command `/testwelcome` cho người có quyền **Manage Server**.
-- Tự thu nhỏ chữ khi tên hoặc Discord ID quá dài.
-
-> Discord không cung cấp quốc tịch. Trường `NATIONALITY` lấy từ `DEFAULT_NATIONALITY`.
+Bot tự gửi tin nhắn chào mừng khi có thành viên mới: banner Onyx động ở trên, toàn bộ thông tin là chữ bên dưới.
 
 ## Cài đặt Discord
 
-1. Tạo bot trong Discord Developer Portal.
-2. Trong **Bot → Privileged Gateway Intents**, bật **Server Members Intent**.
-3. Mời bot với các quyền:
-   - View Channel
-   - Send Messages
-   - Attach Files
-   - Use Application Commands
-4. Bật Developer Mode trong Discord và copy ID kênh welcome cùng ID server.
+1. Trong Discord Developer Portal → **Bot**, bật **Server Members Intent**.
+2. Mời bot vào Discord Onyx với các quyền: View Channel, Send Messages, Attach Files, Use Application Commands.
+3. Bật Developer Mode trong Discord, copy ID kênh welcome và ID server của Onyx.
 
 ## Variables
 
 ```env
-DISCORD_TOKEN=TOKEN_MOI_CUA_BAN
+DISCORD_TOKEN=TOKEN_CUA_BOT
 WELCOME_CHANNEL_ID=ID_KENH_WELCOME
 TEST_GUILD_ID=ID_SERVER
 TIMEZONE=Asia/Ho_Chi_Minh
 DEFAULT_NATIONALITY=VIETNAM
+SERVER_STATUS=NEWBIE
+BANNER_URL=
 ```
 
-Không đưa `.env` hoặc token thật lên GitHub.
+- `BANNER_URL` để trống: bot tự đính kèm `assets/onyx_banner.gif`. Điền link ảnh/GIF thì bot dùng link đó, không phải tải file lên mỗi lần có người vào.
+- Không đưa `.env` hoặc token thật lên GitHub.
 
 ## Railway
 
-1. Upload toàn bộ file trong thư mục này lên root GitHub repository.
+1. Upload toàn bộ file trong thư mục này lên root của GitHub repository.
 2. Railway → **New Project** → **Deploy from GitHub Repo**.
-3. Thêm các Variables ở trên.
-4. Redeploy.
-
-Source đã có `Dockerfile` và `railway.json`. Start Command là:
-
-```bash
-python bot.py
-```
-
-Bot không cần Domain và không cần biến `PORT`.
+3. Thêm Variables ở trên rồi Redeploy.
 
 ## Windows VPS
 
-1. Cài Python 3.11 hoặc 3.12.
-2. Chạy `setup.bat`.
-3. Điền `.env`.
-4. Chạy `start.bat`.
+1. Cài Python 3.11 hoặc 3.12, chạy `setup.bat`.
+2. Điền `.env`, chạy `start.bat`.
 
 ## Test
 
-Trong server, chạy:
-
-```text
-/testwelcome
-```
+Gõ `/testwelcome` trong server (cần quyền **Manage Server**). Chỉ bạn nhìn thấy kết quả.
 
 ## Tùy chỉnh
 
-- Template: `assets/boarding_pass.png`
-- Tọa độ và font chữ: `card_generator.py`
-- Nội dung welcome và custom emoji: `bot.py`
-- Múi giờ: `TIMEZONE`
-
-## Lưu ý
-
-- Giữ `boarding_pass.png` đúng kích thước `1448x1086`.
-- Source yêu cầu `discord.py 2.6.3+` để dùng Components V2 và MediaGallery.
-- Nếu custom emoji không hiện, bot phải ở trong server chứa các emoji đó hoặc có quyền sử dụng emoji bên ngoài.
+- Banner: thay `assets/onyx_banner.gif` (giữ nguyên tên, nên dưới 10 MB).
+- Nội dung chữ, tên server, màu viền: `bot.py`.
